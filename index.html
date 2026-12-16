@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>混音 Reverb &amp; Delay 计算器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --bg-chassis: #0b0d11;
+      --bg-panel: #13171f;
+      --bg-card: #181d27;
+      --bg-recessed: #0d1016;
+      --border-subtle: #252c3a;
+      --border-strong: #343e52;
+      --text-primary: #eef2f7;
+      --text-secondary: #98a4b8;
+      --text-muted: #647084;
+      --accent-amber: #f59e0b;
+      --accent-cyan: #22d3ee;
+      --accent-green: #10b981;
+      --accent-rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-chassis);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', 'SF Mono', 'Menlo', 'Monaco', 'Consolas', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .studio-panel {
+      background: linear-gradient(180deg, #161b24 0%, #12161e 100%);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .lcd-screen {
+      background: radial-gradient(circle at 50% 0%, #131b26 0%, #0a0d12 100%);
+      border: 1px solid #222a38;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.75);
+    }
+
+    .hw-btn {
+      background: linear-gradient(180deg, #212836 0%, #181d28 100%);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: all 0.12s ease;
+      user-select: none;
+    }
+
+    .hw-btn:hover {
+      border-color: #4b5873;
+      background: linear-gradient(180deg, #272f40 0%, #1c222e 100%);
+    }
+
+    .hw-btn:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .hw-btn.active-amber {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.22) 0%, rgba(217, 119, 6, 0.14) 100%);
+      border-color: rgba(245, 158, 11, 0.7);
+      color: #fcd34d;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .hw-btn.active-cyan {
+      background: linear-gradient(180deg, rgba(34, 211, 238, 0.2) 0%, rgba(6, 182, 212, 0.12) 100%);
+      border-color: rgba(34, 211, 238, 0.65);
+      color: #67e8f9;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .tap-btn {
+      background: linear-gradient(180deg, #2b2214 0%, #1d160d 100%);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fbbf24;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: all 0.08s ease;
+      user-select: none;
+    }
+
+    .tap-btn:hover {
+      border-color: #f59e0b;
+      background: linear-gradient(180deg, #3a2c18 0%, #241b10 100%);
+    }
+
+    .tap-btn.tapped {
+      transform: scale(0.97);
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #0b0d11;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.55);
+    }
+
+    .led-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #2a3140;
+      transition: all 0.1s ease;
+    }
+
+    .led-dot.on {
+      background-color: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+
+    .copy-cell {
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+      position: relative;
+    }
+
+    .copy-cell:hover {
+      background-color: rgba(34, 211, 238, 0.08);
+      border-color: rgba(34, 211, 238, 0.45);
+    }
+
+    .copy-cell:active {
+      transform: scale(0.985);
+    }
+
+    .copy-cell.copied {
+      background-color: rgba(16, 185, 129, 0.18) !important;
+      border-color: rgba(16, 185, 129, 0.75) !important;
+    }
+
+    .predelay-chip {
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .predelay-chip:hover {
+      border-color: rgba(34, 211, 238, 0.5);
+      background-color: rgba(34, 211, 238, 0.06);
+    }
+
+    .predelay-chip.selected {
+      border-color: #22d3ee !important;
+      background: rgba(34, 211, 238, 0.14) !important;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.15);
+    }
+
+    .sweet-spot {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.06);
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    #toast {
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 px-4 py-2 rounded-full bg-emerald-500/95 text-slate-950 font-semibold text-xs sm:text-sm shadow-xl flex items-center gap-1.5 whitespace-nowrap">
+    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+    <span id="toastText">已复制</span>
+  </div>
+
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 pt-4 sm:pt-6 space-y-4">
+
+    <!-- 顶部硬件机架栏：标题 + 全局 BPM + Tap Tempo + 曲风预设 -->
+    <header class="studio-panel rounded-xl p-3.5 sm:p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- 品牌标题区 -->
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="inline-block w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]"></span>
+              <h1 class="text-base sm:text-xl font-bold tracking-tight text-slate-100">混音 Reverb &amp; Delay 计算器</h1>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">4/4 拍混音时值工作站 · 点击任意毫秒数值即可复制</p>
+          </div>
+          <!-- 小数精度切换 -->
+          <div class="flex items-center gap-1 bg-[#0d1016] border border-[#252c3a] rounded-lg p-1 text-[11px]">
+            <span class="text-slate-500 px-1.5 hidden sm:inline">精度</span>
+            <button type="button" data-prec="0" class="prec-btn px-2 py-1 rounded text-slate-400 hover:text-slate-200 transition">整数</button>
+            <button type="button" data-prec="1" class="prec-btn px-2 py-1 rounded text-slate-400 hover:text-slate-200 transition">0.1</button>
+            <button type="button" data-prec="2" class="prec-btn px-2 py-1 rounded bg-slate-700/70 text-cyan-300 font-medium transition">0.01</button>
+          </div>
+        </div>
+
+        <!-- BPM 主控区 -->
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <!-- LCD 读数框 -->
+          <div class="lcd-screen rounded-lg px-3 py-2 flex items-center gap-2 flex-1 sm:flex-initial min-w-[195px]">
+            <div class="flex flex-col">
+              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Tempo / BPM</span>
+              <div class="flex items-baseline gap-1.5">
+                <input
+                  id="bpmInput"
+                  type="number"
+                  step="0.1"
+                  min="20"
+                  max="300"
+                  value="92"
+                  aria-label="全局 BPM"
+                  class="mono w-24 bg-transparent text-2xl sm:text-3xl font-bold text-amber-400 focus:outline-none focus:ring-0"
+                />
+                <span class="mono text-xs text-slate-500">BPM</span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1 ml-auto">
+              <button type="button" id="bpmUp" class="hw-btn w-7 h-5 rounded flex items-center justify-center text-xs text-slate-300" title="BPM +1">+</button>
+              <button type="button" id="bpmDown" class="hw-btn w-7 h-5 rounded flex items-center justify-center text-xs text-slate-300" title="BPM -1">−</button>
+            </div>
+          </div>
+
+          <!-- Tap Tempo 按钮 -->
+          <button type="button" id="tapBtn" class="tap-btn rounded-lg px-4 py-2.5 flex flex-col items-center justify-center min-w-[116px] sm:min-w-[128px]">
+            <div class="flex items-center gap-1.5">
+              <span id="tapLed" class="led-dot"></span>
+              <span class="text-sm font-bold tracking-wide">TAP 测速</span>
+            </div>
+            <span id="tapHint" class="text-[10px] text-amber-300/75 mt-0.5">连续点击 / 按 T 键</span>
+          </button>
+
+          <!-- 1 Beat 参考 -->
+          <div class="lcd-screen rounded-lg px-3 py-2 hidden md:flex flex-col justify-center min-w-[108px]">
+            <span class="text-[10px] uppercase tracking-wider text-slate-500">1 拍 (1/4)</span>
+            <span id="oneBeatDisplay" class="mono text-sm font-semibold text-cyan-300">652.17 ms</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 曲风/拍速快捷预设 -->
+      <div class="mt-3 pt-3 border-t border-[#222936] flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <span class="text-[11px] text-slate-400 mr-1">曲风预设:</span>
+        <button type="button" data-bpm="72" class="genre-btn hw-btn px-2.5 py-1 rounded-md text-xs text-slate-300">抒情 Ballad <span class="mono text-slate-400">72</span></button>
+        <button type="button" data-bpm="92" class="genre-btn hw-btn active-amber px-2.5 py-1 rounded-md text-xs text-slate-300">R&amp;B / Hip-Hop <span class="mono text-slate-400">92</span></button>
+        <button type="button" data-bpm="105" class="genre-btn hw-btn px-2.5 py-1 rounded-md text-xs text-slate-300">Pop 流行 <span class="mono text-slate-400">105</span></button>
+        <button type="button" data-bpm="120" class="genre-btn hw-btn px-2.5 py-1 rounded-md text-xs text-slate-300">电子 / 轻快 <span class="mono text-slate-400">120</span></button>
+        <button type="button" data-bpm="128" class="genre-btn hw-btn px-2.5 py-1 rounded-md text-xs text-slate-300">House / EDM <span class="mono text-slate-400">128</span></button>
+        <button type="button" data-bpm="140" class="genre-btn hw-btn px-2.5 py-1 rounded-md text-xs text-slate-300">Trap / Dubstep <span class="mono text-slate-400">140</span></button>
+        <button type="button" data-bpm="174" class="genre-btn hw-btn px-2.5 py-1 rounded-md text-xs text-slate-300">Drum &amp; Bass <span class="mono text-slate-400">174</span></button>
+      </div>
+    </header>
+
+    <!-- 主体双栏区：桌面端并排，移动端上下堆叠 -->
+    <main class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- 功能一：Reverb 混响计算器（占 6 列） -->
+      <section class="studio-panel rounded-xl p-3.5 sm:p-5 xl:col-span-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#222936] pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold">功能一</span>
+              Reverb 混响 Decay 与 Predelay
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">总混响时长 (Total Reverb Time) = Predelay + Decay</p>
+          </div>
+          <!-- 当前 Predelay 实时状态 -->
+          <div class="lcd-screen rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+            <span class="text-[11px] text-slate-400">当前 Predelay:</span>
+            <span id="activePredelayBadge" class="mono text-xs sm:text-sm font-bold text-cyan-300">27.17 ms</span>
+            <span id="activePredelaySource" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">1/64T</span>
+          </div>
+        </div>
+
+        <!-- 空间感/用途预设 -->
+        <div>
+          <div class="text-[11px] text-slate-400 mb-2 flex items-center justify-between">
+            <span>空间感 / 用途预设（高亮推荐拍数档位）</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" data-space="room" class="space-btn hw-btn rounded-lg p-2.5 text-left">
+              <div class="text-xs font-bold text-slate-100">贴身紧凑 Room</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">鼓组 / 吉他 · 推荐 1/2–1 拍</div>
+            </button>
+            <button type="button" data-space="plate" class="space-btn hw-btn active-cyan rounded-lg p-2.5 text-left">
+              <div class="text-xs font-bold text-slate-100">标准流行人声 Plate</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">主唱 / 军鼓 · 推荐 1–2 拍</div>
+            </button>
+            <button type="button" data-space="hall" class="space-btn hw-btn rounded-lg p-2.5 text-left">
+              <div class="text-xs font-bold text-slate-100">宽广抒情 Hall / Ballad</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">抒情 / 弦乐 · 推荐 1–2 小节</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Reverb Decay 结果表 -->
+        <div class="bg-[#0e1117] border border-[#232a37] rounded-lg overflow-hidden">
+          <div class="grid grid-cols-12 gap-1 px-3 py-2 bg-[#141923] border-b border-[#232a37] text-[11px] font-semibold text-slate-400">
+            <div class="col-span-4">拍数 / 时值</div>
+            <div class="col-span-4 text-right">总混响时长 (Total)</div>
+            <div class="col-span-4 text-right text-cyan-300">建议 Decay <span class="text-[10px] font-normal text-slate-500">(点击复制)</span></div>
+          </div>
+          <div id="reverbTableBody" class="divide-y divide-[#1d2330]">
+            <!-- JS 动态渲染 -->
+          </div>
+        </div>
+
+        <!-- Predelay 推荐与选择区 -->
+        <div class="space-y-2.5 pt-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-200">Predelay 同步推荐</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">绿框 = 人声甜点 15–40 ms</span>
+            </div>
+            <!-- 自定义 / 0ms 快捷 -->
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="predelayZeroBtn" class="hw-btn px-2 py-1 rounded text-[11px] text-slate-300">0 ms</button>
+              <button type="button" id="predelaySweetAutoBtn" class="hw-btn px-2 py-1 rounded text-[11px] text-emerald-300 border-emerald-500/40">自动甜点</button>
+              <div class="flex items-center bg-[#0d1016] border border-[#2a3242] rounded px-2 py-0.5">
+                <input id="customPredelayInput" type="number" step="0.1" min="0" max="500" placeholder="自定义" class="mono w-14 bg-transparent text-xs text-cyan-300 focus:outline-none" />
+                <span class="mono text-[10px] text-slate-500">ms</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Predelay 矩阵 -->
+          <div class="bg-[#0e1117] border border-[#232a37] rounded-lg p-2.5">
+            <div class="grid grid-cols-4 gap-1.5 text-[10px] text-slate-500 font-semibold mb-1.5 px-1">
+              <div>时值</div>
+              <div class="text-center">标准 Straight</div>
+              <div class="text-center">附点 Dotted</div>
+              <div class="text-center">三连音 Triplet</div>
+            </div>
+            <div id="predelayGrid" class="space-y-1.5">
+              <!-- JS 动态渲染 1/128, 1/64, 1/32, 1/16 -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 功能二：Delay 延迟时间计算器（占 6 列） -->
+      <section class="studio-panel rounded-xl p-3.5 sm:p-5 xl:col-span-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#222936] pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-semibold">功能二</span>
+              Delay 延迟时间矩阵
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">点击任意单元格即可复制毫秒数（纯数字），直接粘贴至 DAW / 插件</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[10px]">
+            <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35">★ 常用延迟</span>
+            <span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/35">Slapback 70–130ms</span>
+          </div>
+        </div>
+
+        <!-- Delay 矩阵表 -->
+        <div class="bg-[#0e1117] border border-[#232a37] rounded-lg overflow-hidden">
+          <div class="grid grid-cols-10 gap-1 px-2.5 sm:px-3 py-2 bg-[#141923] border-b border-[#232a37] text-[11px] font-semibold text-slate-400">
+            <div class="col-span-1 sm:col-span-1">时值</div>
+            <div class="col-span-3 text-center">标准 Straight</div>
+            <div class="col-span-3 text-center">附点 Dotted <span class="text-[10px] font-normal text-slate-500">×1.5</span></div>
+            <div class="col-span-3 text-center">三连音 Triplet <span class="text-[10px] font-normal text-slate-500">×2/3</span></div>
+          </div>
+          <div id="delayTableBody" class="divide-y divide-[#1d2330]">
+            <!-- JS 动态渲染 1/1 ~ 1/64 -->
+          </div>
+        </div>
+
+        <!-- 快捷常用混音延迟卡片 -->
+        <div class="space-y-2">
+          <div class="text-[11px] text-slate-400">常用混音延迟一键复制</div>
+          <div id="quickDelayCards" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <!-- JS 动态渲染 1/4, 1/8, 1/8D, 1/16 -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 底部简明公式说明 -->
+    <footer class="text-center text-[11px] sm:text-xs text-slate-500 pt-1 pb-2">
+      计算逻辑：基于 4/4 拍 <span class="mono text-slate-400">1 拍 (1/4) = 60000 / BPM (ms)</span>，附点 <span class="mono text-slate-400">×1.5</span>，三连音 <span class="mono text-slate-400">×2/3</span>，频率 <span class="mono text-slate-400">Hz = 1000 / ms</span>，混响 <span class="mono text-slate-400">Decay = 总时长 − Predelay</span>。
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      // 状态管理
+      const state = {
+        bpm: 92,
+        precision: 2,
+        spacePreset: 'plate', // 'room' | 'plate' | 'hall'
+        predelayMode: 'sync', // 'sync' | 'custom'
+        predelaySyncKey: '1/64-triplet', // e.g. '1/64-triplet'
+        customPredelayMs: 0
+      };
+
+      // 空间预设推荐拍数
+      const SPACE_RECOMMENDATIONS = {
+        room: ['1/2 拍', '1 拍'],
+        plate: ['1 拍', '2 拍'],
+        hall: ['2 拍', '1 小节', '2 小节']
+      };
+
+      // Reverb 档位定义（相对于 1 拍 = 1/4 音符的倍数）
+      const REVERB_SLOTS = [
+        { id: '1/2 拍', label: '1/2 拍', sub: '1/8 音符', mult: 0.5 },
+        { id: '1 拍', label: '1 拍', sub: '1/4 音符', mult: 1 },
+        { id: '2 拍', label: '2 拍', sub: '1/2 音符', mult: 2 },
+        { id: '1 小节', label: '1 小节 (4/4)', sub: '1/1 全音符', mult: 4 },
+        { id: '2 小节', label: '2 小节 (4/4)', sub: '2/1 倍全音符', mult: 8 }
+      ];
+
+      // Predelay 时值定义
+      const PREDELAY_NOTES = [
+        { name: '1/128', mult: 0.03125 },
+        { name: '1/64', mult: 0.0625 },
+        { name: '1/32', mult: 0.125 },
+        { name: '1/16', mult: 0.25 }
+      ];
+
+      // Delay 时值矩阵定义
+      const DELAY_NOTES = [
+        { name: '1/1', mult: 4, popular: [] },
+        { name: '1/2', mult: 2, popular: [] },
+        { name: '1/4', mult: 1, popular: ['straight'] },
+        { name: '1/8', mult: 0.5, popular: ['straight', 'dotted'] },
+        { name: '1/16', mult: 0.25, popular: ['straight'] },
+        { name: '1/32', mult: 0.125, popular: [] },
+        { name: '1/64', mult: 0.0625, popular: [] }
+      ];
+
+      const MODIFIERS = [
+        { key: 'straight', short: '', mult: 1 },
+        { key: 'dotted', short: 'D', mult: 1.5 },
+        { key: 'triplet', short: 'T', mult: 2 / 3 }
+      ];
+
+      // DOM 引用
+      const bpmInput = document.getElementById('bpmInput');
+      const bpmUp = document.getElementById('bpmUp');
+      const bpmDown = document.getElementById('bpmDown');
+      const tapBtn = document.getElementById('tapBtn');
+      const tapLed = document.getElementById('tapLed');
+      const tapHint = document.getElementById('tapHint');
+      const oneBeatDisplay = document.getElementById('oneBeatDisplay');
+      const activePredelayBadge = document.getElementById('activePredelayBadge');
+      const activePredelaySource = document.getElementById('activePredelaySource');
+      const reverbTableBody = document.getElementById('reverbTableBody');
+      const predelayGrid = document.getElementById('predelayGrid');
+      const delayTableBody = document.getElementById('delayTableBody');
+      const quickDelayCards = document.getElementById('quickDelayCards');
+      const customPredelayInput = document.getElementById('customPredelayInput');
+      const predelayZeroBtn = document.getElementById('predelayZeroBtn');
+      const predelaySweetAutoBtn = document.getElementById('predelaySweetAutoBtn');
+      const toastEl = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+
+      // 格式化工具
+      function fmtMs(val, prec = state.precision) {
+        if (!Number.isFinite(val)) return '0';
+        return val.toFixed(prec);
+      }
+
+      function fmtHz(ms) {
+        if (!Number.isFinite(ms) || ms <= 0) return '—';
+        const hz = 1000 / ms;
+        return hz >= 100 ? hz.toFixed(1) : hz.toFixed(2);
+      }
+
+      function getBeatMs() {
+        return 60000 / state.bpm;
+      }
+
+      function getActivePredelay() {
+        if (state.predelayMode === 'custom') {
+          return { ms: Math.max(0, state.customPredelayMs), label: state.customPredelayMs === 0 ? '无 (0ms)' : '自定义' };
+        }
+        const beatMs = getBeatMs();
+        const [noteName, modKey] = state.predelaySyncKey.split('-');
+        const note = PREDELAY_NOTES.find(n => n.name === noteName) || PREDELAY_NOTES[1];
+        const mod = MODIFIERS.find(m => m.key === modKey) || MODIFIERS[2];
+        return {
+          ms: beatMs * note.mult * mod.mult,
+          label: `${note.name}${mod.short}`
+        };
+      }
+
+      function findBestVocalSweetSpotKey() {
+        const beatMs = getBeatMs();
+        let bestKey = '1/64-triplet';
+        let bestDiff = Infinity;
+        const target = 25; // 人声甜点中心约 25ms
+        for (const note of PREDELAY_NOTES) {
+          for (const mod of MODIFIERS) {
+            const ms = beatMs * note.mult * mod.mult;
+            if (ms >= 15 && ms <= 40) {
+              const diff = Math.abs(ms - target);
+              if (diff < bestDiff) {
+                bestDiff = diff;
+                bestKey = `${note.name}-${mod.key}`;
+              }
+            }
+          }
+        }
+        return bestKey;
+      }
+
+      // 复制功能 + Toast
+      let toastTimer = null;
+      function copyValue(textToCopy, displayLabel) {
+        const fallbackCopy = (str) => {
+          const ta = document.createElement('textarea');
+          ta.value = str;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(textToCopy).catch(() => fallbackCopy(textToCopy));
+        } else {
+          fallbackCopy(textToCopy);
+        }
+
+        toastText.textContent = `已复制 ${displayLabel || textToCopy} ms`;
+        toastEl.classList.remove('opacity-0', 'translate-y-2');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('opacity-0', 'translate-y-2');
+          toastEl.classList.remove('opacity-100', 'translate-y-0');
+        }, 1400);
+      }
+
+      // 渲染全页
+      function render() {
+        const beatMs = getBeatMs();
+        const activePre = getActivePredelay();
+
+        oneBeatDisplay.textContent = `${fmtMs(beatMs)} ms`;
+        activePredelayBadge.textContent = `${fmtMs(activePre.ms)} ms`;
+        activePredelaySource.textContent = activePre.label;
+
+        // 高亮曲风按钮
+        document.querySelectorAll('.genre-btn').forEach(btn => {
+          const b = parseFloat(btn.dataset.bpm);
+          if (Math.abs(b - state.bpm) < 0.01) {
+            btn.classList.add('active-amber');
+          } else {
+            btn.classList.remove('active-amber');
+          }
+        });
+
+        // 高亮空间预设按钮
+        document.querySelectorAll('.space-btn').forEach(btn => {
+          if (btn.dataset.space === state.spacePreset) {
+            btn.classList.add('active-cyan');
+          } else {
+            btn.classList.remove('active-cyan');
+          }
+        });
+
+        // 1. 渲染 Reverb 表格
+        const recList = SPACE_RECOMMENDATIONS[state.spacePreset] || [];
+        reverbTableBody.innerHTML = REVERB_SLOTS.map(slot => {
+          const totalMs = beatMs * slot.mult;
+          const rawDecay = totalMs - activePre.ms;
+          const isNegative = rawDecay < 0;
+          const decayMs = Math.max(0, rawDecay);
+          const isRec = recList.includes(slot.id);
+          const decayCopy = fmtMs(decayMs);
+
+          return `
+            <div class="grid grid-cols-12 gap-1 px-3 py-2.5 items-center transition ${isRec ? 'bg-cyan-500/[0.07]' : 'hover:bg-white/[0.02]'}">
+              <div class="col-span-4 flex flex-col">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs sm:text-sm font-semibold ${isRec ? 'text-cyan-300' : 'text-slate-200'}">${slot.label}</span>
+                  ${isRec ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-medium">推荐</span>' : ''}
+                </div>
+                <span class="text-[10px] text-slate-500">${slot.sub}</span>
+              </div>
+              <div class="col-span-4 text-right">
+                <div class="mono text-xs sm:text-sm text-slate-300">${fmtMs(totalMs)} <span class="text-[10px] text-slate-500">ms</span></div>
+                <div class="mono text-[10px] text-slate-500">${(totalMs / 1000).toFixed(2)} s</div>
+              </div>
+              <div class="col-span-4 flex justify-end">
+                <button
+                  type="button"
+                  data-copy="${decayCopy}"
+                  class="copy-cell rounded-md px-2.5 py-1.5 border text-right w-full max-w-[138px] ${isNegative ? 'border-rose-500/40 bg-rose-500/10' : isRec ? 'border-cyan-500/40 bg-[#121a26]' : 'border-[#252c3a] bg-[#131720]'}"
+                  title="点击复制 Decay 毫秒数"
+                >
+                  <div class="mono text-xs sm:text-sm font-bold ${isNegative ? 'text-rose-400' : 'text-cyan-300'}">${decayCopy} <span class="text-[10px] font-normal text-slate-400">ms</span></div>
+                  <div class="mono text-[10px] ${isNegative ? 'text-rose-400/80' : 'text-slate-500'}">${isNegative ? 'Predelay超总长' : (decayMs / 1000).toFixed(2) + ' s'}</div>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 2. 渲染 Predelay 矩阵
+        predelayGrid.innerHTML = PREDELAY_NOTES.map(note => {
+          const cells = MODIFIERS.map(mod => {
+            const ms = beatMs * note.mult * mod.mult;
+            const key = `${note.name}-${mod.key}`;
+            const isSelected = state.predelayMode === 'sync' && state.predelaySyncKey === key;
+            const isSweet = ms >= 15 && ms <= 40;
+            return `
+              <button
+                type="button"
+                data-predelay-key="${key}"
+                class="predelay-chip rounded-md px-1.5 py-1.5 border text-center flex flex-col items-center justify-center ${isSelected ? 'selected' : isSweet ? 'sweet-spot' : 'border-[#222938] bg-[#131720]'}"
+              >
+                <span class="mono text-xs font-semibold ${isSelected ? 'text-cyan-300' : isSweet ? 'text-emerald-300' : 'text-slate-200'}">${fmtMs(ms)}</span>
+                <span class="text-[9px] ${isSelected ? 'text-cyan-400/80' : isSweet ? 'text-emerald-400/80' : 'text-slate-500'}">${isSweet ? '人声甜点' : 'ms'}</span>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <div class="grid grid-cols-4 gap-1.5 items-center">
+              <div class="mono text-xs font-bold text-slate-300 pl-1">${note.name}</div>
+              ${cells}
+            </div>
+          `;
+        }).join('');
+
+        // 3. 渲染 Delay 矩阵
+        delayTableBody.innerHTML = DELAY_NOTES.map(note => {
+          const cols = MODIFIERS.map(mod => {
+            const ms = beatMs * note.mult * mod.mult;
+            const hz = fmtHz(ms);
+            const copyStr = fmtMs(ms);
+            const isPopular = note.popular.includes(mod.key);
+            const isSlapback = ms >= 70 && ms <= 130;
+
+            let badgeHtml = '';
+            if (isPopular) {
+              badgeHtml = '<span class="text-[9px] text-amber-400 font-semibold">★</span>';
+            } else if (isSlapback) {
+              badgeHtml = '<span class="text-[9px] px-1 rounded bg-purple-500/20 text-purple-300">Slap</span>';
+            }
+
+            const borderBg = isPopular
+              ? 'border-amber-500/40 bg-amber-500/[0.07]'
+              : isSlapback
+                ? 'border-purple-500/35 bg-purple-500/[0.06]'
+                : 'border-[#232a37] bg-[#131720]';
+
+            return `
+              <div class="col-span-3">
+                <button
+                  type="button"
+                  data-copy="${copyStr}"
+                  class="copy-cell w-full rounded-md px-1.5 py-1.5 border text-center ${borderBg}"
+                  title="点击复制 ${copyStr} ms"
+                >
+                  <div class="flex items-center justify-center gap-1">
+                    <span class="mono text-xs sm:text-sm font-bold ${isPopular ? 'text-amber-300' : isSlapback ? 'text-purple-200' : 'text-slate-100'}">${copyStr}</span>
+                    ${badgeHtml}
+                  </div>
+                  <div class="mono text-[10px] text-slate-500">${hz} Hz</div>
+                </button>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="grid grid-cols-10 gap-1.5 px-2.5 sm:px-3 py-2 items-center hover:bg-white/[0.015]">
+              <div class="col-span-1 mono text-xs sm:text-sm font-bold text-slate-300">${note.name}</div>
+              ${cols}
+            </div>
+          `;
+        }).join('');
+
+        // 4. 渲染常用混音延迟快捷卡片
+        const quickItems = [
+          { title: '1/4 拍', desc: '空间主延迟', mult: 1 },
+          { title: '1/8 拍', desc: '紧凑律动', mult: 0.5 },
+          { title: '1/8 Dotted', desc: '流行/吉他最爱', mult: 0.5 * 1.5 },
+          { title: '1/16 拍', desc: 'Slap / 贴耳', mult: 0.25 }
+        ];
+        quickDelayCards.innerHTML = quickItems.map(item => {
+          const ms = beatMs * item.mult;
+          const copyStr = fmtMs(ms);
+          return `
+            <button
+              type="button"
+              data-copy="${copyStr}"
+              class="copy-cell rounded-lg p-2.5 border border-amber-500/30 bg-[#141821] text-left flex flex-col justify-between"
+            >
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-bold text-amber-300">${item.title}</span>
+                <span class="text-[10px] text-slate-500">复制</span>
+              </div>
+              <div class="mono text-sm sm:text-base font-bold text-slate-100 mt-1">${copyStr} <span class="text-[10px] font-normal text-slate-400">ms</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${item.desc} · ${fmtHz(ms)} Hz</div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // 事件委托：复制 & Predelay 选择
+      document.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy]');
+        if (copyBtn) {
+          const val = copyBtn.dataset.copy;
+          copyValue(val, val);
+          copyBtn.classList.add('copied');
+          setTimeout(() => copyBtn.classList.remove('copied'), 380);
+          return;
+        }
+
+        const preBtn = e.target.closest('[data-predelay-key]');
+        if (preBtn) {
+          state.predelayMode = 'sync';
+          state.predelaySyncKey = preBtn.dataset.predelayKey;
+          customPredelayInput.value = '';
+          render();
+          return;
+        }
+      });
+
+      // BPM 输入控制
+      function setBpm(newBpm, updateInput = true) {
+        if (!Number.isFinite(newBpm)) return;
+        const clamped = Math.min(300, Math.max(20, Math.round(newBpm * 100) / 100));
+        state.bpm = clamped;
+        if (updateInput) {
+          bpmInput.value = clamped;
+        }
+        render();
+      }
+
+      bpmInput.addEventListener('input', () => {
+        const val = parseFloat(bpmInput.value);
+        if (Number.isFinite(val) && val >= 20 && val <= 300) {
+          state.bpm = val;
+          render();
+        }
+      });
+
+      bpmInput.addEventListener('blur', () => {
+        const val = parseFloat(bpmInput.value);
+        if (!Number.isFinite(val) || val < 20) {
+          setBpm(20, true);
+        } else if (val > 300) {
+          setBpm(300, true);
+        } else {
+          setBpm(val, true);
+        }
+      });
+
+      bpmUp.addEventListener('click', () => setBpm(state.bpm + 1, true));
+      bpmDown.addEventListener('click', () => setBpm(state.bpm - 1, true));
+
+      // 曲风预设
+      document.querySelectorAll('.genre-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setBpm(parseFloat(btn.dataset.bpm), true);
+        });
+      });
+
+      // 空间预设
+      document.querySelectorAll('.space-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.spacePreset = btn.dataset.space;
+          render();
+        });
+      });
+
+      // 小数精度切换
+      document.querySelectorAll('.prec-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.precision = parseInt(btn.dataset.prec, 10);
+          document.querySelectorAll('.prec-btn').forEach(b => {
+            b.className = 'prec-btn px-2 py-1 rounded text-slate-400 hover:text-slate-200 transition';
+          });
+          btn.className = 'prec-btn px-2 py-1 rounded bg-slate-700/70 text-cyan-300 font-medium transition';
+          render();
+        });
+      });
+
+      // Predelay 快捷按钮
+      predelayZeroBtn.addEventListener('click', () => {
+        state.predelayMode = 'custom';
+        state.customPredelayMs = 0;
+        customPredelayInput.value = '0';
+        render();
+      });
+
+      predelaySweetAutoBtn.addEventListener('click', () => {
+        state.predelayMode = 'sync';
+        state.predelaySyncKey = findBestVocalSweetSpotKey();
+        customPredelayInput.value = '';
+        render();
+      });
+
+      customPredelayInput.addEventListener('input', () => {
+        const val = parseFloat(customPredelayInput.value);
+        if (Number.isFinite(val) && val >= 0) {
+          state.predelayMode = 'custom';
+          state.customPredelayMs = Math.min(500, val);
+          render();
+        }
+      });
+
+      // Tap Tempo 逻辑
+      let tapTimes = [];
+      let tapResetTimer = null;
+
+      function triggerTap() {
+        const now = performance.now();
+        if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2000) {
+          tapTimes = [];
+        }
+        tapTimes.push(now);
+        if (tapTimes.length > 8) {
+          tapTimes.shift();
+        }
+
+        // 视觉脉冲
+        tapBtn.classList.add('tapped');
+        tapLed.classList.add('on');
+        setTimeout(() => {
+          tapBtn.classList.remove('tapped');
+          tapLed.classList.remove('on');
+        }, 110);
+
+        if (tapTimes.length >= 2) {
+          let sum = 0;
+          for (let i = 1; i < tapTimes.length; i++) {
+            sum += tapTimes[i] - tapTimes[i - 1];
+          }
+          const avgInterval = sum / (tapTimes.length - 1);
+          if (avgInterval > 0) {
+            const measuredBpm = Math.round((60000 / avgInterval) * 10) / 10;
+            setBpm(measuredBpm, true);
+            tapHint.textContent = `已采样 ${tapTimes.length} 拍`;
+          }
+        } else {
+          tapHint.textContent = '继续点击...';
+        }
+
+        clearTimeout(tapResetTimer);
+        tapResetTimer = setTimeout(() => {
+          tapTimes = [];
+          tapHint.textContent = '连续点击 / 按 T 键';
+        }, 2200);
+      }
+
+      tapBtn.addEventListener('click', triggerTap);
+
+      // 键盘快捷键 T 键测速（非输入框聚焦时）
+      document.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === 't' || e.key === 'T') {
+          e.preventDefault();
+          triggerTap();
+        }
+      });
+
+      // 初始化渲染
+      state.predelaySyncKey = findBestVocalSweetSpotKey();
+      render();
+    })();
+  </script>
+</body>
+</html>
