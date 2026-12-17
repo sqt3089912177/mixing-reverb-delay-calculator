@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>混音工具箱</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0b0d11;
+      color: #eef2f7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px env(safe-area-inset-bottom);
+    }
+    .wrap { width: 100%; max-width: 560px; }
+    h1 { font-size: 26px; font-weight: 700; letter-spacing: 0.5px; }
+    .sub { color: #98a4b8; font-size: 14px; margin: 6px 0 24px; }
+    .grid { display: grid; gap: 14px; }
+    a.card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: #181d27;
+      border: 1px solid #2c3545;
+      border-radius: 14px;
+      padding: 20px 18px;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    a.card:active { transform: scale(0.98); border-color: #f59e0b; }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .t1 { background: rgba(34,211,238,0.14); color: #22d3ee; }
+    .t2 { background: rgba(245,158,11,0.14); color: #f59e0b; }
+    .title { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+    .desc { font-size: 13px; color: #98a4b8; line-height: 1.5; }
+    .foot { margin-top: 22px; font-size: 12px; color: #647084; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>混音工具箱</h1>
+    <p class="sub">录音棚日常速查 · 手机 / 桌面通用</p>
+    <div class="grid">
+      <a class="card" href="./reverb.html">
+        <span class="tag t1">空间 / 延迟</span>
+        <div class="title">Reverb &amp; Delay 计算器</div>
+        <div class="desc">BPM 混响 Decay、Predelay 甜点与延迟音符时值矩阵</div>
+      </a>
+      <a class="card" href="./compressor.html">
+        <span class="tag t2">动态 / 压缩</span>
+        <div class="title">压缩器 Attack / Release 速查器</div>
+        <div class="desc">BPM 跟拍回弹、GR / Ratio 速算与 dB 线性比例换算</div>
+      </a>
+    </div>
+    <p class="foot">后续新增工具可继续挂载到此入口</p>
+  </div>
+</body>
+</html>
