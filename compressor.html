@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>压缩器 Attack / Release 速查器</title>
+  <style>
+    :root {
+      --bg-chassis: #0d0f13;
+      --bg-panel: #151820;
+      --bg-panel-elevated: #1b1f29;
+      --bg-well: #0a0c10;
+      --border-hair: #252a36;
+      --border-strong: #353c4d;
+      --text-primary: #e8ecf2;
+      --text-secondary: #9aa4b5;
+      --text-muted: #677185;
+      --amber: #f5a623;
+      --amber-dim: rgba(245, 166, 35, 0.14);
+      --amber-border: rgba(245, 166, 35, 0.48);
+      --green: #22c55e;
+      --green-dim: rgba(34, 197, 94, 0.14);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.16);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+      --shadow-panel: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-chassis);
+      background-image:
+        radial-gradient(circle at 18% 0%, rgba(245, 166, 35, 0.05), transparent 42%),
+        radial-gradient(circle at 82% 0%, rgba(56, 189, 248, 0.05), transparent 38%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Hardware Rack Panels */
+    .panel {
+      background: linear-gradient(180deg, #181c25 0%, #13161d 100%);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-panel);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .panel-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 8px rgba(245, 166, 35, 0.8);
+      flex-shrink: 0;
+    }
+
+    .panel-led.green {
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+    }
+
+    .panel-led.cyan {
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-primary);
+    }
+
+    .panel-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Header & Global BPM Strip */
+    .top-bar {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #232836, #12151c);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      color: #f4f7fb;
+    }
+
+    .brand-text p {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      letter-spacing: 0.03em;
+    }
+
+    .bpm-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bpm-control {
+      display: flex;
+      align-items: center;
+      background: var(--bg-well);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .bpm-nudge {
+      width: 32px;
+      height: 34px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: #1c212c;
+      color: var(--text-primary);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .bpm-nudge:hover {
+      background: #262d3c;
+      border-color: var(--border-strong);
+    }
+
+    .bpm-nudge:active {
+      transform: scale(0.95);
+    }
+
+    .bpm-input-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 0 8px;
+    }
+
+    .bpm-input {
+      width: 78px;
+      background: transparent;
+      border: none;
+      color: var(--amber);
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      padding: 2px 0;
+    }
+
+    .bpm-input::-webkit-inner-spin-button,
+    .bpm-input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .bpm-input {
+      -moz-appearance: textfield;
+    }
+
+    .bpm-unit {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .tap-btn {
+      height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--amber-border);
+      background: linear-gradient(180deg, rgba(245, 166, 35, 0.18), rgba(245, 166, 35, 0.09));
+      color: #ffcb6b;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.12s, transform 0.08s, box-shadow 0.12s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tap-btn:hover {
+      background: linear-gradient(180deg, rgba(245, 166, 35, 0.26), rgba(245, 166, 35, 0.14));
+    }
+
+    .tap-btn:active,
+    .tap-btn.is-tapping {
+      transform: scale(0.96);
+      box-shadow: 0 0 18px rgba(245, 166, 35, 0.45);
+      background: rgba(245, 166, 35, 0.3);
+    }
+
+    .tap-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4b3818;
+      border: 1px solid rgba(245, 166, 35, 0.45);
+      transition: background 0.08s, box-shadow 0.08s;
+    }
+
+    .tap-btn.is-tapping .tap-led,
+    .tap-led.pulse {
+      background: #ffcb6b;
+      box-shadow: 0 0 10px #f5a623;
+    }
+
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #e8b55d;
+      border: 1px solid rgba(245, 166, 35, 0.35);
+      border-radius: 4px;
+      padding: 1px 5px;
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .tap-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      min-width: 72px;
+    }
+
+    .genre-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hair);
+    }
+
+    .genre-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+
+    .chip-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hair);
+      background: #1b202b;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.14s;
+      white-space: nowrap;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: #232938;
+    }
+
+    .chip-btn.active {
+      background: var(--amber-dim);
+      border-color: var(--amber-border);
+      color: #ffcf75;
+      font-weight: 600;
+    }
+
+    .chip-btn.mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scenario Preset Cards */
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .scenario-card {
+      text-align: left;
+      background: var(--bg-well);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      color: inherit;
+      font-family: inherit;
+      min-width: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .scenario-card:hover {
+      border-color: var(--border-strong);
+      background: #101319;
+    }
+
+    .scenario-card.active {
+      border-color: var(--amber-border);
+      background: linear-gradient(180deg, rgba(245, 166, 35, 0.1), rgba(16, 19, 25, 0.95));
+      box-shadow: inset 0 0 0 1px rgba(245, 166, 35, 0.12);
+    }
+
+    .scenario-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .scenario-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .scenario-card.active .scenario-name {
+      color: #ffcf75;
+    }
+
+    .scenario-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      background: #1c212c;
+      border: 1px solid var(--border-hair);
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .scenario-card.active .scenario-tag {
+      color: #ffd992;
+      background: rgba(245, 166, 35, 0.16);
+      border-color: rgba(245, 166, 35, 0.4);
+    }
+
+    .scenario-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Scenario Tuning Callout */
+    .scenario-callout {
+      background: #10141c;
+      border: 1px solid var(--border-hair);
+      border-left: 3px solid var(--amber);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 10px 16px;
+      align-items: center;
+    }
+
+    .callout-main {
+      font-size: 12.5px;
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+
+    .callout-main strong {
+      color: #ffcf75;
+      font-weight: 600;
+    }
+
+    .callout-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .spec-pill {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      background: #171c26;
+      border: 1px solid var(--border-hair);
+      border-radius: 6px;
+      padding: 4px 8px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .spec-pill span {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Note Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hair);
+      background: var(--bg-well);
+    }
+
+    .note-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .note-table th {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: left;
+      padding: 9px 10px;
+      background: #131720;
+      border-bottom: 1px solid var(--border-hair);
+      white-space: nowrap;
+    }
+
+    .note-table th:first-child {
+      width: 22%;
+    }
+
+    .note-table th:not(:first-child) {
+      width: 26%;
+    }
+
+    .note-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(37, 42, 54, 0.7);
+      vertical-align: middle;
+    }
+
+    .note-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .note-name-cell {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      padding-left: 2px;
+      flex-wrap: wrap;
+    }
+
+    .note-fraction {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .note-zh {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .copy-ms-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: #141821;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+      text-align: left;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .copy-ms-btn:hover {
+      background: #1d2330;
+      border-color: var(--border-strong);
+    }
+
+    .copy-ms-btn:active {
+      transform: scale(0.98);
+    }
+
+    .copy-ms-btn.is-recommended {
+      background: var(--amber-dim);
+      border-color: var(--amber-border);
+      color: #ffd37f;
+      box-shadow: 0 0 12px rgba(245, 166, 35, 0.12);
+    }
+
+    .copy-ms-btn.is-recommended:hover {
+      background: rgba(245, 166, 35, 0.22);
+    }
+
+    .ms-val-wrap {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+
+    .ms-unit {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .copy-ms-btn.is-recommended .ms-unit {
+      color: rgba(255, 211, 127, 0.78);
+    }
+
+    .rec-badge {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 600;
+      color: #141008;
+      background: var(--amber);
+      padding: 1px 5px;
+      border-radius: 4px;
+      letter-spacing: 0.01em;
+    }
+
+    .copy-glyph {
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0;
+      transition: opacity 0.12s;
+      flex-shrink: 0;
+    }
+
+    .copy-ms-btn:hover .copy-glyph {
+      opacity: 0.9;
+    }
+
+    .note-caveat {
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(239, 68, 68, 0.06);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      font-size: 11.5px;
+      color: #c9b5b8;
+      line-height: 1.5;
+    }
+
+    .note-caveat strong {
+      color: #fca5a5;
+      font-weight: 600;
+    }
+
+    /* Lower Two-Column Grid */
+    .lower-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Controls & Sliders */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .control-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .num-input-box {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-well);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 2px 7px;
+      gap: 4px;
+    }
+
+    .num-input {
+      width: 68px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .num-input:focus {
+      color: var(--amber);
+    }
+
+    .num-unit {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #232836;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e8ecf2;
+      border: 2px solid #151820;
+      box-shadow: 0 0 0 1px var(--border-strong), 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+      transition: transform 0.1s, background 0.1s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: var(--amber);
+      transform: scale(1.08);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e8ecf2;
+      border: 2px solid #151820;
+      box-shadow: 0 0 0 1px var(--border-strong), 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    .ratio-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .custom-ratio-wrap {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-well);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 2px 7px;
+      gap: 3px;
+    }
+
+    .custom-ratio-wrap input {
+      width: 44px;
+      background: transparent;
+      border: none;
+      color: var(--amber);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+    }
+
+    /* Readout Tiles */
+    .readout-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 14px 0;
+    }
+
+    .readout-tile {
+      background: var(--bg-well);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-md);
+      padding: 10px 10px 9px;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s, transform 0.08s;
+      text-align: left;
+      font-family: inherit;
+      color: inherit;
+      min-width: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .readout-tile:hover {
+      border-color: var(--border-strong);
+      background: #10141c;
+    }
+
+    .readout-tile:active {
+      transform: scale(0.98);
+    }
+
+    .readout-tile.accent-amber {
+      border-color: rgba(245, 166, 35, 0.35);
+    }
+
+    .readout-tile.accent-green {
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .readout-tile.accent-cyan {
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .readout-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .readout-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+
+    .readout-tile.accent-amber .readout-value {
+      color: var(--amber);
+    }
+
+    .readout-tile.accent-green .readout-value {
+      color: var(--green);
+    }
+
+    .readout-tile.accent-cyan .readout-value {
+      color: var(--cyan);
+    }
+
+    .readout-unit {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-left: 2px;
+    }
+
+    /* Horizontal Meter Visualization */
+    .meter-box {
+      background: var(--bg-well);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .meter-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .meter-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1a202c;
+      color: var(--text-secondary);
+    }
+
+    .meter-status.active {
+      background: var(--amber-dim);
+      color: #ffd37f;
+    }
+
+    .meter-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      position: relative;
+    }
+
+    .meter-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 56px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .meter-row-label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 18px;
+      border-radius: 5px;
+      background: #151923;
+      border: 1px solid #222735;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      border-radius: 4px;
+      transition: width 0.12s ease-out, left 0.12s ease-out;
+    }
+
+    .meter-fill.input {
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+    }
+
+    .meter-fill.output {
+      background: linear-gradient(90deg, #16a34a, #22c55e);
+    }
+
+    .meter-fill.gr-span {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(245, 166, 35, 0.72),
+        rgba(245, 166, 35, 0.72) 5px,
+        rgba(239, 68, 68, 0.68) 5px,
+        rgba(239, 68, 68, 0.68) 10px
+      );
+      border-left: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .meter-fill.makeup {
+      background: linear-gradient(90deg, #d97706, #f5a623);
+    }
+
+    .thresh-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .meter-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-primary);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .meter-scale {
+      display: grid;
+      grid-template-columns: 74px 1fr 56px;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .meter-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hair);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .legend-swatch.thresh {
+      width: 2px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 1px;
+    }
+
+    /* Converter Module */
+    .conv-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .conv-field {
+      background: var(--bg-well);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.14s;
+    }
+
+    .conv-field:focus-within {
+      border-color: var(--cyan);
+    }
+
+    .conv-field-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .conv-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .inline-copy-btn {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--cyan);
+      background: var(--cyan-dim);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 5px;
+      padding: 2px 7px;
+      cursor: pointer;
+      transition: background 0.12s;
+      white-space: nowrap;
+    }
+
+    .inline-copy-btn:hover {
+      background: rgba(56, 189, 248, 0.24);
+    }
+
+    .conv-input-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .conv-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      padding: 0;
+    }
+
+    .conv-unit {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .conv-extra {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #10141c;
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .conv-extra-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .conv-bar-wrap {
+      background: var(--bg-well);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+    }
+
+    .conv-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-bottom: 5px;
+    }
+
+    .conv-bar-track {
+      position: relative;
+      height: 10px;
+      background: #171c26;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .conv-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      transition: width 0.12s ease-out;
+    }
+
+    .conv-bar-fill.boost {
+      background: linear-gradient(90deg, #d97706, #f5a623);
+    }
+
+    .preset-db-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .db-chip {
+      padding: 7px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hair);
+      background: #181d27;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .db-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: #222938;
+    }
+
+    .db-chip.active {
+      background: var(--cyan-dim);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    /* Footer */
+    .footer-note {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 6px 10px 4px;
+      line-height: 1.5;
+    }
+
+    .footer-note code {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      background: #171b24;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translate(-50%, 16px);
+      background: #1e2430;
+      border: 1px solid var(--amber-border);
+      color: #ffdfa0;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 920px) {
+      .scenario-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .scenario-callout {
+        grid-template-columns: 1fr;
+      }
+      .callout-specs {
+        justify-content: flex-start;
+      }
+      .lower-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .app-shell {
+        padding: 10px 10px 22px;
+        gap: 11px;
+      }
+      .panel {
+        padding: 13px;
+      }
+      .brand-text h1 {
+        font-size: 16.5px;
+      }
+      .bpm-cluster {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .bpm-control {
+        flex: 1;
+        justify-content: space-between;
+      }
+      .bpm-input {
+        width: 68px;
+        font-size: 22px;
+      }
+      .kbd-hint {
+        display: none;
+      }
+      .tap-status {
+        display: none;
+      }
+      .scenario-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .note-table th {
+        font-size: 10.5px;
+        padding: 7px 6px;
+      }
+      .note-table th:first-child {
+        width: 22%;
+      }
+      .note-table th:not(:first-child) {
+        width: 26%;
+      }
+      .note-table td {
+        padding: 4px 4px;
+      }
+      .note-fraction {
+        font-size: 12.5px;
+      }
+      .note-zh {
+        display: none;
+      }
+      .copy-ms-btn {
+        padding: 7px 6px;
+        font-size: 12px;
+        justify-content: center;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+      .copy-glyph {
+        display: none;
+      }
+      .readout-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .readout-value {
+        font-size: 16px;
+      }
+      .meter-row,
+      .meter-scale {
+        grid-template-columns: 60px 1fr 48px;
+        gap: 6px;
+      }
+      .meter-row-label {
+        font-size: 10.5px;
+      }
+      .meter-val {
+        font-size: 10.5px;
+      }
+      .conv-input {
+        font-size: 19px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Global BPM Strip -->
+    <header class="panel top-bar">
+      <div class="top-row">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M3 19L11 11" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M11 11L21 7" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="11" cy="11" r="2.6" fill="#e8ecf2" />
+              <path d="M3 5H21" stroke="#2f3646" stroke-width="1" stroke-dasharray="2 2" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>压缩器 Attack / Release 速查器</h1>
+            <p>BPM SYNC · GAIN REDUCTION · dB RATIO</p>
+          </div>
+        </div>
+
+        <div class="bpm-cluster">
+          <div class="bpm-control" aria-label="全局 BPM 设置">
+            <button type="button" class="bpm-nudge" id="bpmMinus" aria-label="BPM 减 1">−</button>
+            <div class="bpm-input-wrap">
+              <input
+                type="number"
+                id="bpmInput"
+                class="bpm-input"
+                value="92"
+                min="20"
+                max="300"
+                step="0.1"
+                inputmode="decimal"
+                aria-label="BPM 数值"
+              />
+              <span class="bpm-unit">BPM</span>
+            </div>
+            <button type="button" class="bpm-nudge" id="bpmPlus" aria-label="BPM 加 1">+</button>
+          </div>
+
+          <button type="button" class="tap-btn" id="tapBtn" title="点击或按键盘 T 键打拍测速">
+            <span class="tap-led" id="tapLed"></span>
+            <span>Tap Tempo</span>
+            <span class="kbd-hint">T</span>
+          </button>
+          <span class="tap-status" id="tapStatus">连点测速</span>
+        </div>
+      </div>
+
+      <div class="genre-row" id="genrePresets" aria-label="常见曲风拍速预设">
+        <span class="genre-label">拍速预设:</span>
+      </div>
+    </header>
+
+    <!-- Feature 1: BPM Sync Release & Scenario Presets -->
+    <section class="panel" aria-labelledby="sec-bpm-title">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <span class="panel-led"></span>
+          <h2 class="panel-title" id="sec-bpm-title">BPM 同步 Release（回弹/呼吸感）与场景预设</h2>
+        </div>
+        <span class="panel-subtitle" id="beatBaseDisplay">1 拍 (1/4) = 652.2 ms · 点击任意数值复制</span>
+      </div>
+
+      <div class="scenario-grid" id="scenarioGrid" role="tablist" aria-label="混音场景预设"></div>
+
+      <div class="scenario-callout" id="scenarioCallout"></div>
+
+      <div class="table-wrap">
+        <table class="note-table" aria-label="音符时值毫秒数表">
+          <thead>
+            <tr>
+              <th>音符时值</th>
+              <th>直拍 (Normal)</th>
+              <th>附点 (Dotted ×1.5)</th>
+              <th>三连音 (Triplet ×2/3)</th>
+            </tr>
+          </thead>
+          <tbody id="noteTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="note-caveat">
+        <strong>注意：</strong>CLA-76 的 Attack / Release 刻度数值与真实毫秒数方向相反（<strong>7 最快、1 最慢</strong>），切勿直接把表中 ms 数值套用到面板刻度上。本表与场景仅作客观实操参考，不同品牌压缩器的实际拐点与回弹曲线各有差异。
+      </div>
+    </section>
+
+    <!-- Lower Two-Column Grid -->
+    <div class="lower-grid">
+      <!-- Feature 2: GR / Ratio / Threshold -->
+      <section class="panel" aria-labelledby="sec-gr-title">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-led green"></span>
+            <h2 class="panel-title" id="sec-gr-title">压缩量 / Ratio / Threshold 速算（GR）</h2>
+          </div>
+          <span class="panel-subtitle">静态硬拐点</span>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label" for="inputLevelNum">输入电平 (Input)</label>
+            <div class="num-input-box">
+              <input type="number" id="inputLevelNum" class="num-input" value="-6" min="-48" max="0" step="0.5" inputmode="decimal" />
+              <span class="num-unit">dBFS</span>
+            </div>
+          </div>
+          <input type="range" id="inputLevelRange" min="-48" max="0" step="0.5" value="-6" aria-label="输入电平滑块" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label" for="thresholdNum">阈值 (Threshold)</label>
+            <div class="num-input-box">
+              <input type="number" id="thresholdNum" class="num-input" value="-14" min="-48" max="0" step="0.5" inputmode="decimal" />
+              <span class="num-unit">dB</span>
+            </div>
+          </div>
+          <input type="range" id="thresholdRange" min="-48" max="0" step="0.5" value="-14" aria-label="阈值滑块" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">压缩比 (Ratio)</span>
+            <span class="panel-subtitle" id="ratioDisplay">4 : 1</span>
+          </div>
+          <div class="ratio-row" id="ratioPresets"></div>
+        </div>
+
+        <div class="readout-grid">
+          <button type="button" class="readout-tile accent-green" id="copyOutputBtn" title="点击复制纯数字">
+            <div class="readout-label"><span>预期输出 (未补偿)</span><span>复制</span></div>
+            <div class="readout-value"><span id="outVal">-12.0</span><span class="readout-unit">dBFS</span></div>
+          </button>
+          <button type="button" class="readout-tile accent-amber" id="copyGrBtn" title="点击复制纯数字">
+            <div class="readout-label"><span>压缩量 (GR)</span><span>复制</span></div>
+            <div class="readout-value"><span id="grVal">-6.0</span><span class="readout-unit">dB</span></div>
+          </button>
+          <button type="button" class="readout-tile accent-cyan" id="copyMakeupBtn" title="点击复制纯数字">
+            <div class="readout-label"><span>建议 Makeup</span><span>复制</span></div>
+            <div class="readout-value"><span id="makeupVal">+6.0</span><span class="readout-unit">dB</span></div>
+          </button>
+        </div>
+
+        <div class="meter-box">
+          <div class="meter-header">
+            <span class="meter-title">压缩前后电平对比 (-48 ~ 0 dBFS)</span>
+            <span class="meter-status active" id="compStatusBadge">压缩中 · 超阈值 8.0 dB</span>
+          </div>
+
+          <div class="meter-rows">
+            <div class="meter-row">
+              <span class="meter-row-label">压缩前 Input</span>
+              <div class="meter-track">
+                <div class="meter-fill input" id="barInput"></div>
+                <div class="thresh-line" id="threshLine1"></div>
+              </div>
+              <span class="meter-val" id="barInputVal">-6.0</span>
+            </div>
+
+            <div class="meter-row">
+              <span class="meter-row-label">输出 / GR</span>
+              <div class="meter-track">
+                <div class="meter-fill output" id="barOutput"></div>
+                <div class="meter-fill gr-span" id="barGr"></div>
+                <div class="thresh-line" id="threshLine2"></div>
+              </div>
+              <span class="meter-val" id="barOutputVal">-12.0</span>
+            </div>
+
+            <div class="meter-row">
+              <span class="meter-row-label">Makeup 补偿</span>
+              <div class="meter-track">
+                <div class="meter-fill makeup" id="barMakeup"></div>
+                <div class="thresh-line" id="threshLine3"></div>
+              </div>
+              <span class="meter-val" id="barMakeupVal">-6.0</span>
+            </div>
+          </div>
+
+          <div class="meter-scale">
+            <span></span>
+            <div class="scale-ticks">
+              <span>-48</span>
+              <span>-36</span>
+              <span>-24</span>
+              <span>-12</span>
+              <span>-6</span>
+              <span>0</span>
+            </div>
+            <span></span>
+          </div>
+
+          <div class="meter-legend">
+            <span class="legend-item"><i class="legend-swatch" style="background:#38bdf8"></i>Input</span>
+            <span class="legend-item"><i class="legend-swatch" style="background:#22c55e"></i>Output</span>
+            <span class="legend-item"><i class="legend-swatch" style="background:linear-gradient(135deg,#f5a623,#ef4444)"></i>GR 压掉量</span>
+            <span class="legend-item"><i class="legend-swatch" style="background:#f5a623"></i>补偿后</span>
+            <span class="legend-item"><i class="legend-swatch thresh"></i>Threshold</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Feature 3: dB <-> Linear Ratio -->
+      <section class="panel" aria-labelledby="sec-db-title">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-led cyan"></span>
+            <h2 class="panel-title" id="sec-db-title">dB ↔ 线性比例速查</h2>
+          </div>
+          <span class="panel-subtitle">双向实时换算</span>
+        </div>
+
+        <div class="conv-stack">
+          <div class="conv-field">
+            <div class="conv-field-top">
+              <label class="conv-label" for="convDbInput">电平差 (dB)</label>
+              <button type="button" class="inline-copy-btn" id="copyConvDbBtn">复制纯数字</button>
+            </div>
+            <div class="conv-input-row">
+              <input type="number" id="convDbInput" class="conv-input" value="-6" step="0.5" inputmode="decimal" />
+              <span class="conv-unit">dB</span>
+            </div>
+          </div>
+
+          <div class="conv-field">
+            <div class="conv-field-top">
+              <label class="conv-label" for="convRatioInput">幅度 / 电压倍数 (Amplitude Ratio)</label>
+              <button type="button" class="inline-copy-btn" id="copyConvRatioBtn">复制纯数字</button>
+            </div>
+            <div class="conv-input-row">
+              <input type="number" id="convRatioInput" class="conv-input" value="0.5012" min="0.0001" step="0.01" inputmode="decimal" />
+              <span class="conv-unit">×</span>
+            </div>
+          </div>
+
+          <div class="conv-field">
+            <div class="conv-field-top">
+              <label class="conv-label" for="convPctInput">相对百分比 (%)</label>
+              <button type="button" class="inline-copy-btn" id="copyConvPctBtn">复制纯数字</button>
+            </div>
+            <div class="conv-input-row">
+              <input type="number" id="convPctInput" class="conv-input" value="50.1" min="0.01" step="1" inputmode="decimal" />
+              <span class="conv-unit">%</span>
+            </div>
+          </div>
+
+          <div class="conv-extra">
+            <span>功率倍数参考 (Power: 10<sup>dB/10</sup>)</span>
+            <span class="conv-extra-val" id="powerRatioVal">0.2512 ×</span>
+          </div>
+
+          <div class="conv-bar-wrap">
+            <div class="conv-bar-label">
+              <span>幅度直观标尺</span>
+              <span id="convBarCaption">0.50× (衰减约一半)</span>
+            </div>
+            <div class="conv-bar-track">
+              <div class="conv-bar-fill" id="convBarFill" style="width: 25%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="control-label" style="margin-bottom:7px;">常用混音刻度一键切换 (dB)</div>
+            <div class="preset-db-grid" id="dbPresetsGrid"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer-note">
+      公式说明：音符时值基于 4/4 拍 <code>60000 / BPM</code>（附点 ×1.5，三连音 ×2/3）；压缩计算采用常规静态硬拐点公式 <code>Output = Threshold + (Input − Threshold) / Ratio</code>；dB 与幅度比采用 <code>Ratio = 10^(dB/20)</code> 换算。
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Data & Constants ----------
+      const GENRE_PRESETS = [
+        { label: '抒情', bpm: 68 },
+        { label: 'R&B', bpm: 78 },
+        { label: 'Lo-Fi', bpm: 82 },
+        { label: 'Boom Bap', bpm: 90 },
+        { label: 'Pop', bpm: 118 },
+        { label: 'Rock', bpm: 120 },
+        { label: 'House', bpm: 124 },
+        { label: 'Trap', bpm: 140 }
+      ];
+
+      // beats relative to quarter note (1/4 = 1 beat)
+      const NOTE_ROWS = [
+        { id: '1/1', zh: '全音符', beats: 4 },
+        { id: '1/2', zh: '二分音符', beats: 2 },
+        { id: '1/4', zh: '四分 / 1拍', beats: 1 },
+        { id: '1/8', zh: '八分音符', beats: 0.5 },
+        { id: '1/16', zh: '十六分音符', beats: 0.25 },
+        { id: '1/32', zh: '三十二分', beats: 0.125 }
+      ];
+
+      const NOTE_COLS = [
+        { key: 'normal', mult: 1 },
+        { key: 'dotted', mult: 1.5 },
+        { key: 'triplet', mult: 2 / 3 }
+      ];
+
+      const SCENARIOS = [
+        {
+          id: 'vocal-peak',
+          name: '贴脸人声控峰值',
+          tag: 'FET / 1176',
+          desc: '快 Attack + 较快 Release 抓毛刺',
+          tip: '思路：用极快 Attack 削平突兀字头峰值，搭配 <strong>1/32 ~ 1/16</strong> 较快 Release 迅速回弹不吞尾音，让后续稳电平压缩更平稳。',
+          specs: [
+            { k: 'Attack', v: '快 (0.02–0.8 ms)' },
+            { k: 'Ratio', v: '4:1' },
+            { k: 'GR 目标', v: '3–7 dB 峰值' }
+          ],
+          highlights: ['1/32:normal', '1/16:normal', '1/16:triplet']
+        },
+        {
+          id: 'vocal-level',
+          name: '人声稳电平',
+          tag: 'Opto / LA-2A',
+          desc: '中慢 Release 跟乐句走',
+          tip: '思路：中慢光电压缩接在抓峰值之后，Release 参考 <strong>1/4 ~ 1/2</strong> 或跟乐句呼吸走，平滑抬起低电平字尾，避免抽吸感。',
+          specs: [
+            { k: 'Attack', v: '中 (约 10 ms)' },
+            { k: 'Ratio', v: '2:1 – 3:1' },
+            { k: 'GR 目标', v: '2–5 dB' }
+          ],
+          highlights: ['1/4:normal', '1/4:dotted', '1/2:normal']
+        },
+        {
+          id: 'drum-punch',
+          name: '鼓组 / 军鼓击打感',
+          tag: 'Punch',
+          desc: '中慢 Attack 放过瞬态 + 贴拍 Release',
+          tip: '思路：Attack 留足 <strong>10–30 ms</strong> 放过鼓皮第一下瞬态，Release 对齐 <strong>1/8 或 1/16</strong> 在下一击前完全回弹，增强打击感与律动。',
+          specs: [
+            { k: 'Attack', v: '10–30 ms' },
+            { k: 'Ratio', v: '4:1' },
+            { k: 'GR 目标', v: '3–6 dB' }
+          ],
+          highlights: ['1/8:normal', '1/16:normal', '1/8:dotted']
+        },
+        {
+          id: 'bus-glue',
+          name: '总线胶合',
+          tag: 'VCA / SSL',
+          desc: '10–30 ms Attack + 跟拍/Auto Release',
+          tip: '思路：用 <strong>10–30 ms</strong> Attack 保留底鼓与军鼓冲击力，Release 对齐 <strong>1/4 ~ 1/8</strong>（或使用硬件/插件 Auto Release），轻压出整体粘合感。',
+          specs: [
+            { k: 'Attack', v: '10–30 ms' },
+            { k: 'Ratio', v: '2:1 – 4:1' },
+            { k: 'GR 目标', v: '1–3 dB' }
+          ],
+          highlights: ['1/4:normal', '1/8:normal', '1/8:dotted']
+        }
+      ];
+
+      const RATIO_PRESETS = [1.5, 2, 4, 8, 20];
+      const DB_PRESETS = [6, 3, 0, -1, -3, -6, -10, -12, -18];
+      const METER_MIN_DB = -48;
+      const METER_MAX_DB = 0;
+
+      // ---------- State ----------
+      const state = {
+        bpm: 92,
+        scenarioId: 'vocal-peak',
+        inputDb: -6,
+        thresholdDb: -14,
+        ratio: 4,
+        isCustomRatio: false,
+        convDb: -6,
+        tapTimes: []
+      };
+
+      // ---------- Helpers ----------
+      function clamp(val, min, max) {
+        return Math.min(Math.max(val, min), max);
+      }
+
+      function formatMs(val) {
+        if (!Number.isFinite(val)) return '0.0';
+        return val >= 1000 ? val.toFixed(1) : val >= 100 ? val.toFixed(1) : val.toFixed(2);
+      }
+
+      function formatFixed(val, digits) {
+        if (!Number.isFinite(val)) return (0).toFixed(digits);
+        const fixed = val.toFixed(digits);
+        return fixed === '-0.0' || fixed === '-0.00' ? (0).toFixed(digits) : fixed;
+      }
+
+      function dbToPctWidth(db) {
+        const clamped = clamp(db, METER_MIN_DB, METER_MAX_DB);
+        return ((clamped - METER_MIN_DB) / (METER_MAX_DB - METER_MIN_DB)) * 100;
+      }
+
+      let toastTimer = null;
+      function showToast(text) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = text;
+        el.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 1450);
+      }
+
+      function copyPureNumber(valueStr, label) {
+        const clean = String(valueStr).trim();
+        const onSuccess = () => showToast(`已复制${label ? ' ' + label : ''}：${clean}`);
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(clean).then(onSuccess).catch(() => fallbackCopy(clean, onSuccess));
+        } else {
+          fallbackCopy(clean, onSuccess);
+        }
+      }
+
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+        } catch (err) {
+          // silent fallback
+        }
+        document.body.removeChild(ta);
+        if (typeof cb === 'function') cb();
+      }
+
+      // ---------- Render: Genre Presets ----------
+      function renderGenrePresets() {
+        const container = document.getElementById('genrePresets');
+        container.querySelectorAll('.chip-btn').forEach((n) => n.remove());
+        GENRE_PRESETS.forEach((g) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip-btn mono' + (Math.abs(state.bpm - g.bpm) < 0.05 ? ' active' : '');
+          btn.textContent = `${g.label} ${g.bpm}`;
+          btn.addEventListener('click', () => {
+            setBpm(g.bpm);
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      // ---------- Render: Scenarios & Note Table ----------
+      function renderScenarios() {
+        const grid = document.getElementById('scenarioGrid');
+        grid.innerHTML = '';
+        SCENARIOS.forEach((sc) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'scenario-card' + (state.scenarioId === sc.id ? ' active' : '');
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', state.scenarioId === sc.id ? 'true' : 'false');
+          btn.innerHTML = `
+            <div class="scenario-top">
+              <span class="scenario-name">${sc.name}</span>
+              <span class="scenario-tag">${sc.tag}</span>
+            </div>
+            <div class="scenario-desc">${sc.desc}</div>
+          `;
+          btn.addEventListener('click', () => {
+            state.scenarioId = sc.id;
+            renderScenarios();
+            renderNoteTable();
+          });
+          grid.appendChild(btn);
+        });
+
+        const active = SCENARIOS.find((s) => s.id === state.scenarioId) || SCENARIOS[0];
+        const callout = document.getElementById('scenarioCallout');
+        const specsHtml = active.specs
+          .map((sp) => `<span class="spec-pill">${sp.k}: <span>${sp.v}</span></span>`)
+          .join('');
+        callout.innerHTML = `
+          <div class="callout-main">${active.tip}</div>
+          <div class="callout-specs">${specsHtml}</div>
+        `;
+      }
+
+      function renderNoteTable() {
+        const tbody = document.getElementById('noteTableBody');
+        const quarterMs = 60000 / state.bpm;
+        document.getElementById('beatBaseDisplay').textContent =
+          `1 拍 (1/4) = ${formatMs(quarterMs)} ms · 点击任意数值复制`;
+
+        const active = SCENARIOS.find((s) => s.id === state.scenarioId) || SCENARIOS[0];
+        const recSet = new Set(active.highlights);
+
+        tbody.innerHTML = '';
+        NOTE_ROWS.forEach((row) => {
+          const tr = document.createElement('tr');
+          const nameTd = document.createElement('td');
+          nameTd.innerHTML = `
+            <div class="note-name-cell">
+              <span class="note-fraction">${row.id}</span>
+              <span class="note-zh">${row.zh}</span>
+            </div>
+          `;
+          tr.appendChild(nameTd);
+
+          NOTE_COLS.forEach((col) => {
+            const td = document.createElement('td');
+            const ms = quarterMs * row.beats * col.mult;
+            const msStr = formatMs(ms);
+            const cellKey = `${row.id}:${col.key}`;
+            const isRec = recSet.has(cellKey);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'copy-ms-btn' + (isRec ? ' is-recommended' : '');
+            btn.title = `点击复制 ${msStr}`;
+            btn.innerHTML = `
+              <span class="ms-val-wrap">
+                <span>${msStr}</span>
+                <span class="ms-unit">ms</span>
+              </span>
+              ${isRec ? '<span class="rec-badge">推荐</span>' : '<span class="copy-glyph">复制</span>'}
+            `;
+            btn.addEventListener('click', () => copyPureNumber(msStr, `${row.id} ms`));
+            td.appendChild(btn);
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      // ---------- BPM Controls & Tap Tempo ----------
+      function setBpm(nextBpm) {
+        const parsed = Number(nextBpm);
+        if (!Number.isFinite(parsed)) return;
+        const clamped = clamp(Math.round(parsed * 10) / 10, 20, 300);
+        state.bpm = clamped;
+        const input = document.getElementById('bpmInput');
+        if (document.activeElement !== input) {
+          input.value = Number.isInteger(clamped) ? String(clamped) : clamped.toFixed(1);
+        }
+        renderGenrePresets();
+        renderNoteTable();
+      }
+
+      let tapResetTimer = null;
+      function handleTapTempo() {
+        const now = performance.now();
+        const btn = document.getElementById('tapBtn');
+        const led = document.getElementById('tapLed');
+        const status = document.getElementById('tapStatus');
+
+        btn.classList.add('is-tapping');
+        led.classList.add('pulse');
+        setTimeout(() => {
+          btn.classList.remove('is-tapping');
+          led.classList.remove('pulse');
+        }, 110);
+
+        if (state.tapTimes.length > 0 && now - state.tapTimes[state.tapTimes.length - 1] > 2400) {
+          state.tapTimes = [];
+        }
+        state.tapTimes.push(now);
+        if (state.tapTimes.length > 8) {
+          state.tapTimes.shift();
+        }
+
+        if (state.tapTimes.length >= 2) {
+          let totalDiff = 0;
+          for (let i = 1; i < state.tapTimes.length; i++) {
+            totalDiff += state.tapTimes[i] - state.tapTimes[i - 1];
+          }
+          const avgMs = totalDiff / (state.tapTimes.length - 1);
+          if (avgMs > 0) {
+            const bpm = clamp(60000 / avgMs, 20, 300);
+            const rounded = Math.round(bpm * 10) / 10;
+            state.bpm = rounded;
+            document.getElementById('bpmInput').value = Number.isInteger(rounded)
+              ? String(rounded)
+              : rounded.toFixed(1);
+            renderGenrePresets();
+            renderNoteTable();
+            status.textContent = `采样 ${state.tapTimes.length} 拍`;
+          }
+        } else {
+          status.textContent = '继续打拍...';
+        }
+
+        if (tapResetTimer) clearTimeout(tapResetTimer);
+        tapResetTimer = setTimeout(() => {
+          state.tapTimes = [];
+          status.textContent = '连点测速';
+        }, 2500);
+      }
+
+      // ---------- Render: Feature 2 (GR / Ratio / Threshold) ----------
+      function renderRatioPresets() {
+        const container = document.getElementById('ratioPresets');
+        container.innerHTML = '';
+
+        RATIO_PRESETS.forEach((r) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = !state.isCustomRatio && Math.abs(state.ratio - r) < 0.001;
+          btn.className = 'chip-btn mono' + (isActive ? ' active' : '');
+          btn.textContent = `${r}:1`;
+          btn.addEventListener('click', () => {
+            state.ratio = r;
+            state.isCustomRatio = false;
+            renderRatioPresets();
+            updateCompressorCalc();
+          });
+          container.appendChild(btn);
+        });
+
+        const customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.className = 'chip-btn' + (state.isCustomRatio ? ' active' : '');
+        customBtn.textContent = '自定义';
+        customBtn.addEventListener('click', () => {
+          state.isCustomRatio = true;
+          renderRatioPresets();
+          const ci = document.getElementById('customRatioInput');
+          if (ci) ci.focus();
+        });
+        container.appendChild(customBtn);
+
+        if (state.isCustomRatio) {
+          const wrap = document.createElement('div');
+          wrap.className = 'custom-ratio-wrap';
+          wrap.innerHTML = `
+            <input type="number" id="customRatioInput" min="1" max="100" step="0.1" value="${state.ratio}" inputmode="decimal" aria-label="自定义压缩比" />
+            <span class="num-unit">:1</span>
+          `;
+          container.appendChild(wrap);
+          const ci = wrap.querySelector('#customRatioInput');
+          ci.addEventListener('input', () => {
+            const v = Number(ci.value);
+            if (Number.isFinite(v) && v >= 1) {
+              state.ratio = clamp(v, 1, 100);
+              updateCompressorCalc();
+            }
+          });
+        }
+      }
+
+      function updateCompressorCalc() {
+        const input = clamp(state.inputDb, METER_MIN_DB, METER_MAX_DB);
+        const thresh = clamp(state.thresholdDb, METER_MIN_DB, METER_MAX_DB);
+        const ratio = Math.max(1, state.ratio);
+
+        const over = Math.max(0, input - thresh);
+        const output = over > 0 ? thresh + over / ratio : input;
+        const grMagnitude = Math.max(0, input - output); // positive number
+        const makeup = grMagnitude;
+        const compensated = output + makeup;
+
+        document.getElementById('ratioDisplay').textContent =
+          `${Number.isInteger(ratio) ? ratio : ratio.toFixed(1)} : 1`;
+
+        const outStr = formatFixed(output, 1);
+        const grSignedStr = grMagnitude > 0.001 ? `-${formatFixed(grMagnitude, 1)}` : '0.0';
+        const makeupStr = formatFixed(makeup, 1);
+
+        document.getElementById('outVal').textContent = outStr;
+        document.getElementById('grVal').textContent = grSignedStr;
+        document.getElementById('makeupVal').textContent = makeup > 0.001 ? `+${makeupStr}` : '0.0';
+
+        // Store clean values for copy buttons
+        document.getElementById('copyOutputBtn').dataset.copy = outStr;
+        document.getElementById('copyGrBtn').dataset.copy = grMagnitude > 0.001 ? `-${makeupStr}` : '0.0';
+        document.getElementById('copyMakeupBtn').dataset.copy = makeupStr;
+
+        // Status badge
+        const badge = document.getElementById('compStatusBadge');
+        if (over > 0.001) {
+          badge.className = 'meter-status active';
+          badge.textContent = `压缩中 · 超阈值 ${over.toFixed(1)} dB`;
+        } else {
+          badge.className = 'meter-status';
+          badge.textContent = '未触发压缩 (GR = 0 dB)';
+        }
+
+        // Horizontal bars
+        const inputW = dbToPctWidth(input);
+        const outputW = dbToPctWidth(output);
+        const threshPos = dbToPctWidth(thresh);
+        const makeupW = dbToPctWidth(compensated);
+
+        document.getElementById('barInput').style.width = `${inputW}%`;
+        document.getElementById('barOutput').style.width = `${outputW}%`;
+
+        const barGr = document.getElementById('barGr');
+        barGr.style.left = `${outputW}%`;
+        barGr.style.width = `${Math.max(0, inputW - outputW)}%`;
+
+        document.getElementById('barMakeup').style.width = `${makeupW}%`;
+
+        ['threshLine1', 'threshLine2', 'threshLine3'].forEach((id) => {
+          document.getElementById(id).style.left = `${threshPos}%`;
+        });
+
+        document.getElementById('barInputVal').textContent = formatFixed(input, 1);
+        document.getElementById('barOutputVal').textContent = outStr;
+        document.getElementById('barMakeupVal').textContent = formatFixed(compensated, 1);
+      }
+
+      // ---------- Render: Feature 3 (dB <-> Linear Ratio) ----------
+      function renderDbPresets() {
+        const grid = document.getElementById('dbPresetsGrid');
+        grid.innerHTML = '';
+        DB_PRESETS.forEach((db) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = Math.abs(state.convDb - db) < 0.02;
+          btn.className = 'db-chip' + (isActive ? ' active' : '');
+          btn.textContent = db > 0 ? `+${db} dB` : `${db} dB`;
+          btn.addEventListener('click', () => {
+            updateConverterFromDb(db, 'preset');
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function formatRatioVal(ratio) {
+        if (!Number.isFinite(ratio)) return '1.0000';
+        if (ratio >= 100) return ratio.toFixed(1);
+        if (ratio >= 10) return ratio.toFixed(2);
+        return ratio.toFixed(4);
+      }
+
+      function updateConverterExtras(db, ratio) {
+        const powerRatio = Math.pow(10, db / 10);
+        document.getElementById('powerRatioVal').textContent = `${formatRatioVal(powerRatio)} ×`;
+
+        // Bar visual: 0 dB = 50% (1.0x), range 0x..2.0x mapped smoothly
+        const barFill = document.getElementById('convBarFill');
+        const cap = document.getElementById('convBarCaption');
+        const pctWidth = clamp((ratio / 2) * 100, 1, 100);
+        barFill.style.width = `${pctWidth}%`;
+        barFill.classList.toggle('boost', db > 0.001);
+
+        let desc = '基准电平';
+        if (db > 0.05) desc = `放大至 ${ratio.toFixed(2)}×`;
+        else if (db < -0.05) desc = `衰减至 ${(ratio * 100).toFixed(1)}%`;
+        cap.textContent = `${ratio >= 10 ? ratio.toFixed(1) : ratio.toFixed(2)}× (${desc})`;
+
+        renderDbPresets();
+      }
+
+      function updateConverterFromDb(db, source) {
+        if (!Number.isFinite(db)) return;
+        const clampedDb = clamp(db, -96, 48);
+        state.convDb = clampedDb;
+        const ratio = Math.pow(10, clampedDb / 20);
+        const pct = ratio * 100;
+
+        if (source !== 'db') {
+          document.getElementById('convDbInput').value =
+            Number.isInteger(clampedDb) ? String(clampedDb) : clampedDb.toFixed(2);
+        }
+        if (source !== 'ratio') {
+          document.getElementById('convRatioInput').value = formatRatioVal(ratio);
+        }
+        if (source !== 'pct') {
+          document.getElementById('convPctInput').value = pct >= 100 ? pct.toFixed(1) : pct.toFixed(2);
+        }
+        updateConverterExtras(clampedDb, ratio);
+      }
+
+      function updateConverterFromRatio(ratio) {
+        if (!Number.isFinite(ratio) || ratio <= 0) return;
+        const db = 20 * Math.log10(ratio);
+        state.convDb = db;
+        document.getElementById('convDbInput').value = formatFixed(db, 2);
+        const pct = ratio * 100;
+        document.getElementById('convPctInput').value = pct >= 100 ? pct.toFixed(1) : pct.toFixed(2);
+        updateConverterExtras(db, ratio);
+      }
+
+      function updateConverterFromPct(pct) {
+        if (!Number.isFinite(pct) || pct <= 0) return;
+        const ratio = pct / 100;
+        const db = 20 * Math.log10(ratio);
+        state.convDb = db;
+        document.getElementById('convDbInput').value = formatFixed(db, 2);
+        document.getElementById('convRatioInput').value = formatRatioVal(ratio);
+        updateConverterExtras(db, ratio);
+      }
+
+      // ---------- Wire Up Events ----------
+      function bindEvents() {
+        // BPM input & nudge
+        const bpmInput = document.getElementById('bpmInput');
+        bpmInput.addEventListener('input', () => {
+          const val = Number(bpmInput.value);
+          if (Number.isFinite(val) && val >= 20 && val <= 300) {
+            state.bpm = val;
+            renderGenrePresets();
+            renderNoteTable();
+          }
+        });
+        bpmInput.addEventListener('blur', () => setBpm(bpmInput.value));
+
+        document.getElementById('bpmMinus').addEventListener('click', () => setBpm(state.bpm - 1));
+        document.getElementById('bpmPlus').addEventListener('click', () => setBpm(state.bpm + 1));
+
+        // Tap Tempo
+        document.getElementById('tapBtn').addEventListener('click', handleTapTempo);
+        document.addEventListener('keydown', (e) => {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag === 'input' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
+          if (e.key === 't' || e.key === 'T') {
+            e.preventDefault();
+            handleTapTempo();
+          }
+        });
+
+        // GR Controls
+        const inputNum = document.getElementById('inputLevelNum');
+        const inputRange = document.getElementById('inputLevelRange');
+        const syncInput = (val) => {
+          const n = clamp(Number(val), METER_MIN_DB, METER_MAX_DB);
+          if (!Number.isFinite(n)) return;
+          state.inputDb = n;
+          inputNum.value = n;
+          inputRange.value = n;
+          updateCompressorCalc();
+        };
+        inputNum.addEventListener('input', () => syncInput(inputNum.value));
+        inputRange.addEventListener('input', () => syncInput(inputRange.value));
+
+        const threshNum = document.getElementById('thresholdNum');
+        const threshRange = document.getElementById('thresholdRange');
+        const syncThresh = (val) => {
+          const n = clamp(Number(val), METER_MIN_DB, METER_MAX_DB);
+          if (!Number.isFinite(n)) return;
+          state.thresholdDb = n;
+          threshNum.value = n;
+          threshRange.value = n;
+          updateCompressorCalc();
+        };
+        threshNum.addEventListener('input', () => syncThresh(threshNum.value));
+        threshRange.addEventListener('input', () => syncThresh(threshRange.value));
+
+        // GR Copy Tiles
+        document.getElementById('copyOutputBtn').addEventListener('click', function () {
+          copyPureNumber(this.dataset.copy, '预期输出');
+        });
+        document.getElementById('copyGrBtn').addEventListener('click', function () {
+          copyPureNumber(this.dataset.copy, 'GR');
+        });
+        document.getElementById('copyMakeupBtn').addEventListener('click', function () {
+          copyPureNumber(this.dataset.copy, 'Makeup');
+        });
+
+        // Converter Bidirectional Inputs
+        document.getElementById('convDbInput').addEventListener('input', (e) => {
+          updateConverterFromDb(Number(e.target.value), 'db');
+        });
+        document.getElementById('convRatioInput').addEventListener('input', (e) => {
+          updateConverterFromRatio(Number(e.target.value));
+        });
+        document.getElementById('convPctInput').addEventListener('input', (e) => {
+          updateConverterFromPct(Number(e.target.value));
+        });
+
+        // Converter Copy Buttons
+        document.getElementById('copyConvDbBtn').addEventListener('click', () => {
+          copyPureNumber(document.getElementById('convDbInput').value, 'dB');
+        });
+        document.getElementById('copyConvRatioBtn').addEventListener('click', () => {
+          copyPureNumber(document.getElementById('convRatioInput').value, '倍数');
+        });
+        document.getElementById('copyConvPctBtn').addEventListener('click', () => {
+          copyPureNumber(document.getElementById('convPctInput').value, '百分比');
+        });
+      }
+
+      // ---------- Init ----------
+      renderGenrePresets();
+      renderScenarios();
+      renderNoteTable();
+      renderRatioPresets();
+      updateCompressorCalc();
+      updateConverterFromDb(state.convDb, 'init');
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
